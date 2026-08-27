@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>نظام إدارة المرضى - بوابة الموظفين</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+  <style>
+    body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); }
+  </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800">
+
+  <!-- شريط التنقل العلوي -->
+  <header class="bg-blue-700 text-white shadow-lg sticky top-0 z-50">
+    <div class="max-w-6xl mx-auto px-4 py-3 flex justify-between items-center">
+      <div class="flex items-center space-x-3 space-x-reverse">
+        <i class="fa-solid font-bold fa-hospital-user text-2xl text-blue-200"></i>
+        <h1 class="text-xl font-bold tracking-wide">بوابة خدمات الموظفين</h1>
+      </div>
+      <div id="userInfoHeader" class="hidden flex items-center gap-3">
+        <span id="userNameBadge" class="bg-blue-800 px-3 py-1 rounded-full text-sm font-semibold border border-blue-500"></span>
+        <button onclick="logout()" class="bg-red-500 hover:bg-red-600 text-white px-3 py-1 rounded-lg text-sm transition font-medium flex items-center gap-1">
+          <i class="fa-solid fa-right-from-bracket"></i> خروج
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-6xl mx-auto px-4 py-6">
+
+    <!-- 1. شاشة تسجيل الدخول -->
+    <div id="loginSection" class="max-w-md mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-8 mt-10">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
+          <i class="fa-solid fa-lock"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">تسجيل الدخول</h2>
+        <p class="text-slate-500 text-sm mt-1">أدخل الرقم السري للوصول لخدمات النظام</p>
+      </div>
+
+      <form onsubmit="event.preventDefault(); login();">
+        <div class="mb-4">
+          <label class="block text-slate-700 text-sm font-bold mb-2">الرقم السري</label>
+          <input type="password" id="passcode" placeholder="••••••••" required class="w-full px-4 py-3 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none text-center text-xl tracking-widest">
+        </div>
+        <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition shadow-lg shadow-blue-500/30 flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i> تسجيل الدخول
+        </button>
+      </form>
+
+      <div class="mt-6 pt-6 border-t border-slate-100 text-center">
+        <button onclick="showRegister()" class="text-blue-600 hover:text-blue-800 text-sm font-semibold flex items-center justify-center gap-1 mx-auto">
+          <i class="fa-solid fa-user-plus"></i> طلب التفعيل (للمرة الأولى)
+        </button>
+      </div>
+    </div>
+
+    <!-- 2. شاشة طلب التفعيل -->
+    <div id="registerSection" class="max-w-md mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-8 mt-10 hidden">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
+          <i class="fa-solid fa-id-card"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">طلب تفعيل عضوية</h2>
+        <p class="text-slate-500 text-sm mt-1">أدخل بياناتك وسيتم إرسال كود التفعيل للإدارة</p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-slate-700 text-xs font-bold mb-1">اسم الموظف الثلاثي</label>
+          <input type="text" id="regName" placeholder="محمد علي..." class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-slate-700 text-xs font-bold mb-1">رقم الجوال</label>
+          <input type="tel" id="regPhone" placeholder="770000000" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="block text-slate-700 text-xs font-bold mb-1">الوظيفة</label>
+          <input type="text" id="regJob" placeholder="مستقبل حالات / فني..." class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+        </div>
+        <button onclick="requestActivation()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl transition shadow-lg shadow-emerald-500/30">
+          طلب تفعيل العضوية
+        </button>
+        <button onclick="showLogin()" class="w-full bg-slate-100 text-slate-600 font-bold py-2 rounded-xl">إلغاء وعودة</button>
+      </div>
+    </div>
+
+    <!-- 3. شاشة كود التحقق -->
+    <div id="verifySection" class="max-w-md mx-auto bg-white rounded-2xl shadow-xl border border-slate-200 p-8 mt-10 hidden">
+      <div class="text-center mb-6">
+        <div class="w-16 h-16 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-3 text-2xl">
+          <i class="fa-solid fa-key"></i>
+        </div>
+        <h2 class="text-2xl font-bold text-slate-800">إدخال كود التحقق</h2>
+        <p class="text-amber-700 bg-amber-50 p-3 rounded-lg text-xs mt-2 border border-amber-200">
+          تم إرسال كود التفعيل المكون من 6 أرقام للإدارة عبر التليجرام. يرجى التواصل مع الإدارة لاستلامه.
+        </p>
+      </div>
+
+      <div class="space-y-4">
+        <div>
+          <label class="block text-slate-700 text-xs font-bold mb-1">كود التحقق المكون من 6 أرقام</label>
+          <input type="text" id="verifyCode" maxlength="6" placeholder="123456" class="w-full px-4 py-2 border rounded-lg text-center tracking-widest text-lg font-bold">
+        </div>
+        <div>
+          <label class="block text-slate-700 text-xs font-bold mb-1">أنشئ رقمك السري الخاص بالدخول</label>
+          <input type="password" id="newPasscode" placeholder="••••••••" class="w-full px-4 py-2 border rounded-lg text-center tracking-widest text-lg font-bold">
+        </div>
+        <button onclick="confirmActivation()" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition shadow-lg">
+          تأكيد وتفعيل الحساب
+        </button>
+      </div>
+    </div>
+
+    <!-- 4. الواجهة الرئيسية للموظف -->
+    <div id="mainSection" class="space-y-6 hidden">
+
+      <!-- شريط البحث العلوي السريع -->
+      <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+        <div class="flex flex-col md:flex-row gap-3">
+          <div class="relative flex-grow">
+            <i class="fa-solid fa-magnifying-glass absolute top-3 right-3 text-slate-400"></i>
+            <input type="text" id="globalSearchInput" placeholder="ابحث باسم المريض، رقم الجوال، أو رقم الهوية..." class="w-full pr-10 pl-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:outline-none">
+          </div>
+          <button onclick="searchPatientGlobal()" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl font-bold flex items-center justify-center gap-2">
+            <i class="fa-solid fa-search"></i> بحث سريع
+          </button>
+        </div>
+      </div>
+
+      <!-- أزرار الخدمات والوظائف -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <button onclick="openForm('newPatient')" class="bg-gradient-to-r from-blue-600 to-indigo-600 text-white p-5 rounded-2xl shadow-md hover:shadow-lg transition flex items-center justify-between">
+          <div class="text-right">
+            <h3 class="font-bold text-lg">إضافة مريض جديد</h3>
+            <p class="text-blue-100 text-xs mt-1">تسجيل حالة مرضية جديدة بالمنظومة</p>
+          </div>
+          <i class="fa-solid fa-user-plus text-3xl opacity-80"></i>
+        </button>
+
+        <button onclick="openForm('scheduledList')" class="bg-gradient-to-r from-emerald-600 to-teal-600 text-white p-5 rounded-2xl shadow-md hover:shadow-lg transition flex items-center justify-between">
+          <div class="text-right">
+            <h3 class="font-bold text-lg">كشف المقرر لهم عملية</h3>
+            <p class="text-emerald-100 text-xs mt-1">عرض ومتابعة جدول العمليات</p>
+          </div>
+          <i class="fa-solid fa-calendar-check text-3xl opacity-80"></i>
+        </button>
+
+        <button onclick="openForm('confirmStatus')" class="bg-gradient-to-r from-amber-500 to-orange-600 text-white p-5 rounded-2xl shadow-md hover:shadow-lg transition flex items-center justify-between">
+          <div class="text-right">
+            <h3 class="font-bold text-lg">حالة العملية</h3>
+            <p class="text-amber-100 text-xs mt-1">تأكيد / تأجيل / إلغاء عملية</p>
+          </div>
+          <i class="fa-solid fa-clipboard-check text-3xl opacity-80"></i>
+        </button>
+      </div>
+
+      <!-- صندوق التعاميم والإشعارات -->
+      <div id="announcementBox" class="bg-blue-50 border-r-4 border-blue-600 p-4 rounded-xl shadow-sm hidden">
+        <div class="flex items-start gap-3">
+          <i class="fa-solid fa-bullhorn text-blue-600 text-xl mt-1"></i>
+          <div>
+            <h4 class="font-bold text-blue-900 text-sm">تعميم إداري هام</h4>
+            <p id="announcementText" class="text-slate-700 text-sm mt-1"></p>
+            <span id="announcementDate" class="text-xs text-slate-400 mt-2 block"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- نتائج البحث السريع -->
+      <div id="searchResultsSection" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hidden">
+        <h3 class="font-bold text-slate-800 text-lg mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-list-check text-blue-600"></i> نتائج البحث
+        </h3>
+        <div id="searchResultsList" class="space-y-4"></div>
+      </div>
+
+      <!-- 1. نموذج إضافة / تعديل مريض -->
+      <div id="patientFormContainer" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hidden">
+        <div class="flex justify-between items-center border-b pb-3 mb-4">
+          <h3 id="formTitle" class="font-bold text-slate-800 text-lg">إضافة مريض جديد</h3>
+          <button onclick="closeCurrentForm()" class="text-slate-400 hover:text-slate-600"><i class="fa-solid fa-xmark text-xl"></i></button>
+        </div>
+
+        <form id="patientForm" onsubmit="event.preventDefault(); savePatient();">
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">رقم المريض (تلقائي)</label>
+              <input type="text" id="pId" readonly class="w-full px-3 py-2 border rounded-lg bg-slate-100 font-bold text-blue-700">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">اسم العميل الثلاثي *</label>
+              <input type="text" id="pName" required placeholder="ادخل الاسم الكامل" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">رقم الجوال / الثابت *</label>
+              <input type="tel" id="pPhone" required placeholder="770000000" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">نوع الهوية</label>
+              <select id="pDocType" onchange="toggleOtherDocInput()" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <option value="بطاقة شخصية">بطاقة شخصية</option>
+                <option value="جواز سفر">جواز سفر</option>
+                <option value="عقد زواج">عقد زواج</option>
+                <option value="أخرى">أخرى</option>
+              </select>
+            </div>
+            <div id="otherDocBox" class="hidden">
+              <label class="block text-xs font-bold text-slate-600 mb-1">نوع الهوية الأخرى</label>
+              <input type="text" id="pDocOther" placeholder="حدد نوع الهوية" class="w-full px-3 py-2 border rounded-lg">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">رقم الهوية</label>
+              <input type="text" id="pDocNum" placeholder="أدخل رقم الهوية" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">المنطقة</label>
+              <input type="text" id="pRegion" placeholder="مثال: صنعاء / عدن..." class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">العين المصابة</label>
+              <select id="pEye" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <option value="R">العين اليمنى (R)</option>
+                <option value="L">العين اليسرى (L)</option>
+                <option value="R+L">العينان معاً (R+L)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">رقم العدسة</label>
+              <input type="text" id="pLens" placeholder="مثال: +21.5" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">تاريخ الطلب</label>
+              <input type="date" id="pDate" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-slate-600 mb-1">هل تم تنفيذ عملية من قبل؟</label>
+              <select id="pPrevOp" class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                <option value="لا">لا</option>
+                <option value="نعم">نعم</option>
+              </select>
+            </div>
+            <div class="md:col-span-3">
+              <label class="block text-xs font-bold text-slate-600 mb-1">ملاحظات على المريض</label>
+              <textarea id="pNotes" rows="2" placeholder="أية تفاصيل طبية أو إضافية..." class="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-blue-500 focus:outline-none"></textarea>
+            </div>
+          </div>
+
+          <!-- أزرار الإجراءات الأربعة -->
+          <div class="flex flex-wrap gap-3 mt-6 pt-4 border-t">
+            <button type="submit" id="btnSave" class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2">
+              <i class="fa-solid fa-plus"></i> إضافة المريض
+            </button>
+            <button type="button" onclick="updatePatient()" id="btnUpdate" class="bg-amber-600 hover:bg-amber-700 text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2 hidden">
+              <i class="fa-solid fa-pen"></i> تعديل البيانات
+            </button>
+            <button type="button" onclick="deletePatient()" id="btnDelete" class="bg-red-600 hover:bg-red-700 text-white px-6 py-2 rounded-xl font-bold flex items-center gap-2 hidden">
+              <i class="fa-solid fa-trash"></i> حذف المريض
+            </button>
+            <button type="button" onclick="closeCurrentForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-6 py-2 rounded-xl font-bold">إلغاء</button>
+          </div>
+        </form>
+      </div>
+
+      <!-- 2. كشف المرضى المقرر لهم عملية -->
+      <div id="scheduledSection" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hidden">
+        <h3 class="font-bold text-slate-800 text-lg mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-calendar-days text-emerald-600"></i> كشف المرضى المقرر لهم عملية
+        </h3>
+        
+        <!-- فلترة الفترة -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 bg-slate-50 p-4 rounded-xl">
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">من تاريخ:</label>
+            <input type="date" id="filterFrom" class="w-full px-3 py-2 border rounded-lg">
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-slate-600 mb-1">إلى تاريخ:</label>
+            <input type="date" id="filterTo" class="w-full px-3 py-2 border rounded-lg">
+          </div>
+          <div class="flex items-end">
+            <button onclick="filterScheduledPatients()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 rounded-lg">
+              <i class="fa-solid fa-filter"></i> تصفية وتحديث
+            </button>
+          </div>
+        </div>
+
+        <!-- جدول العمليات -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm text-right border-collapse">
+            <thead>
+              <tr class="bg-slate-100 text-slate-700 border-b">
+                <th class="p-3">رقم المريض</th>
+                <th class="p-3">اسم المريض</th>
+                <th class="p-3">الجوال</th>
+                <th class="p-3">العين</th>
+                <th class="p-3">العدسة</th>
+                <th class="p-3">التاريخ المقرر</th>
+                <th class="p-3">الحالة الحالية</th>
+                <th class="p-3">الإجراء السريع</th>
+              </tr>
+            </thead>
+            <tbody id="scheduledTableBody">
+              <!-- يتم التعبئة تلقائياً -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- 3. نافذة تأكيد / تأجيل / إلغاء العملية -->
+      <div id="statusSection" class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 hidden">
+        <h3 class="font-bold text-slate-800 text-lg mb-4 flex items-center gap-2">
+          <i class="fa-solid fa-list-check text-amber-600"></i> تحديد وتأكيد حالة العملية
+        </h3>
+
+        <div class="mb-4">
+          <input type="text" id="statusSearchInput" placeholder="ادخل اسم المريض أو عنوانه/منطقته لربطه..." class="w-full px-4 py-2 border rounded-xl mb-2">
+          <button onclick="searchForStatusUpdate()" class="bg-amber-600 text-white px-4 py-2 rounded-lg text-sm font-bold">بحث عن الحالة</button>
+        </div>
+
+        <div id="statusUpdateCard" class="hidden border border-amber-200 bg-amber-50/50 p-6 rounded-xl space-y-4">
+          <div class="flex justify-between border-b pb-3">
+            <div>
+              <h4 id="stPatientName" class="font-bold text-lg text-slate-800"></h4>
+              <p id="stPatientDetails" class="text-xs text-slate-500"></p>
+            </div>
+            <span id="stPatientStatus" class="px-3 py-1 rounded-full text-xs font-bold h-fit"></span>
+          </div>
+
+          <div class="space-y-3">
+            <p class="font-bold text-sm text-slate-700">يرجى تحديد حالة العملية والتفاصيل:</p>
+            <div class="flex flex-wrap gap-3">
+              <button onclick="setOperationAction('execute')" class="bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-sm font-bold">
+                <i class="fa-solid fa-check-circle"></i> تم تنفيذ العملية
+              </button>
+              <button onclick="setOperationAction('postpone')" class="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl text-sm font-bold">
+                <i class="fa-solid fa-clock"></i> تم تأجيل العملية
+              </button>
+              <button onclick="setOperationAction('cancel')" class="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-xl text-sm font-bold">
+                <i class="fa-solid fa-xmark-circle"></i> تم إلغاء العملية
+              </button>
+            </div>
+
+            <!-- حقول الإدخال الديناميكية -->
+            <div id="actionDetailBox" class="mt-4 hidden pt-3 border-t">
+              <div id="execDateBox" class="hidden">
+                <label class="block text-xs font-bold text-slate-700 mb-1">موعد وتاريخ التنفيذ الفعلي:</label>
+                <input type="datetime-local" id="opExecDate" class="w-full px-3 py-2 border rounded-lg">
+              </div>
+              <div id="reasonBox" class="hidden mt-2">
+                <label id="reasonLabel" class="block text-xs font-bold text-slate-700 mb-1">السبب:</label>
+                <textarea id="opReason" rows="2" placeholder="اكتب السبب بالتفصيل..." class="w-full px-3 py-2 border rounded-lg"></textarea>
+              </div>
+              <button onclick="saveOperationStatus()" class="mt-3 bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-xl text-sm font-bold">
+                حفظ وإرسال الإشعار للإدارة
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <script>
+    // تهيئة Firebase
+    const firebaseConfig = { databaseURL: "https://yigd8888-default-rtdb.firebaseio.com/" };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    // رابط Google Apps Script الخاص بك للربط مع Google Sheets وتليجرام
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwvuwPr64rFICy48qB5N4cB3M8_HJ8lSCvb21BqL4OsuJwYYEw4-ll2FGll67POSKzWvg/exec";
+
+    let currentUser = null;
+    let currentSelectedPatient = null;
+    let selectedActionType = null;
+
+    // التاريخ التلقائي للطلب
+    document.getElementById('pDate').valueAsDate = new Date();
+
+    function showRegister() {
+      document.getElementById('loginSection').classList.add('hidden');
+      document.getElementById('registerSection').classList.remove('hidden');
+    }
+
+    function showLogin() {
+      document.getElementById('registerSection').classList.add('hidden');
+      document.getElementById('verifySection').classList.add('hidden');
+      document.getElementById('loginSection').classList.remove('hidden');
+    }
+
+    // 1. طلب التفعيل وإرسال التليجرام
+    function requestActivation() {
+      const name = document.getElementById('regName').value.trim();
+      const phone = document.getElementById('regPhone').value.trim();
+      const job = document.getElementById('regJob').value.trim();
+
+      if (!name || !phone) return alert("يرجى كتابة الاسم ورقم الجوال!");
+
+      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      window.tempRegData = { name, phone, job, code };
+
+      // إرسال الإشعار للتليجرام
+      const msg = `🔐 <b>طلب تفعيل موظف جديد</b>
+
+👤 <b>الاسم:</b> ${name}
+📱 <b>الجوال:</b> ${phone}
+💼 <b>الوظيفة:</b> ${job}
+🔑 <b>كود التحقق الخاص به:</b> <code>${code}</code>`;
+
+      fetch(SCRIPT_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sendTelegram", message: msg })
+      });
+
+      document.getElementById('registerSection').classList.add('hidden');
+      document.getElementById('verifySection').classList.remove('hidden');
+    }
+
+    // 2. تأكيد التفعيل وتخزين الحساب
+    function confirmActivation() {
+      const inputCode = document.getElementById('verifyCode').value.trim();
+      const passcode = document.getElementById('newPasscode').value.trim();
+
+      if (!window.tempRegData || inputCode !== window.tempRegData.code) {
+        return alert("كود التحقق غير صحيح!");
+      }
+      if (!passcode) return alert("يرجى كتابة رقم سري للحساب!");
+
+      const empData = {
+        name: window.tempRegData.name,
+        phone: window.tempRegData.phone,
+        job: window.tempRegData.job,
+        passcode: passcode,
+        status: "مفعل"
+      };
+
+      // الحفظ في Firebase
+      db.ref('users/' + passcode).set(empData).then(() => {
+        // الحفظ في Google Sheets
+        fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "addEmployee", employee: empData })
+        });
+
+        alert("تم تفعيل حسابك بنجاح! يمكنك الآن تسجيل الدخول.");
+        showLogin();
+      });
+    }
+
+    // 3. تسجيل الدخول
+    function login() {
+      const pass = document.getElementById('passcode').value.trim();
+      if (!pass) return alert("ادخل الرقم السري!");
+
+      db.ref('users/' + pass).once('value', snapshot => {
+        if (snapshot.exists()) {
+          currentUser = snapshot.val();
+          document.getElementById('loginSection').classList.add('hidden');
+          document.getElementById('mainSection').classList.remove('hidden');
+          document.getElementById('userInfoHeader').classList.remove('hidden');
+          document.getElementById('userNameBadge').innerText = currentUser.name;
+          loadAnnouncements();
+        } else {
+          alert("الرقم السري غير صحيح أو الحساب غير مفعل!");
+        }
+      });
+    }
+
+    function toggleOtherDocInput() {
+      const type = document.getElementById('pDocType').value;
+      document.getElementById('otherDocBox').classList.toggle('hidden', type !== 'أخرى');
+    }
+
+    function openForm(formName) {
+      document.getElementById('patientFormContainer').classList.add('hidden');
+      document.getElementById('scheduledSection').classList.add('hidden');
+      document.getElementById('statusSection').classList.add('hidden');
+      document.getElementById('searchResultsSection').classList.add('hidden');
+
+      if (formName === 'newPatient') {
+        resetPatientForm();
+        document.getElementById('patientFormContainer').classList.remove('hidden');
+        document.getElementById('pId').value = "P-" + Date.now().toString().slice(-6);
+      } else if (formName === 'scheduledList') {
+        document.getElementById('scheduledSection').classList.remove('hidden');
+        loadScheduledPatients();
+      } else if (formName === 'confirmStatus') {
+        document.getElementById('statusSection').classList.remove('hidden');
+      }
+    }
+
+    function closeCurrentForm() {
+      document.getElementById('patientFormContainer').classList.add('hidden');
+    }
+
+    // 4. حفظ مريض جديد مع التحقق من عدم التكرار
+    function savePatient() {
+      const pName = document.getElementById('pName').value.trim();
+      const pPhone = document.getElementById('pPhone').value.trim();
+      const pDocNum = document.getElementById('pDocNum').value.trim();
+
+      if (!pName || !pPhone) return alert("يرجى ملء الاسم والجوال!");
+
+      // التحقق من عدم التكرار في Firebase
+      db.ref('patients').once('value', snapshot => {
+        let isDuplicate = false;
+        snapshot.forEach(child => {
+          const p = child.val();
+          if (p.phone === pPhone || (pDocNum && p.docNum === pDocNum)) {
+            isDuplicate = true;
+          }
+        });
+
+        if (isDuplicate) {
+          return alert("⚠️ تنبيه: هذا المريض مسجل مسبقاً بنفس رقم الجوال أو رقم الهوية!");
+        }
+
+        const docTypeSel = document.getElementById('pDocType').value;
+        const patientData = {
+          id: document.getElementById('pId').value,
+          name: pName,
+          phone: pPhone,
+          docType: docTypeSel === 'أخرى' ? document.getElementById('pDocOther').value : docTypeSel,
+          docNum: pDocNum,
+          region: document.getElementById('pRegion').value,
+          eye: document.getElementById('pEye').value,
+          lens: document.getElementById('pLens').value,
+          date: document.getElementById('pDate').value,
+          prevOp: document.getElementById('pPrevOp').value,
+          notes: document.getElementById('pNotes').value,
+          status: "مجدول",
+          created: new Date().toISOString()
+        };
+
+        // الحفظ في Firebase
+        db.ref('patients/' + patientData.id).set(patientData).then(() => {
+          // الحفظ في Google Sheets
+          fetch(SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "addPatient", patient: patientData })
+          });
+
+          alert("تم إضافة المريض بنجاح!");
+          resetPatientForm();
+          closeCurrentForm();
+        });
+      });
+    }
+
+    // 5. البحث الشامل السريع
+    function searchPatientGlobal() {
+      const q = document.getElementById('globalSearchInput').value.trim().toLowerCase();
+      if (!q) return alert("أدخل النص للبحث!");
+
+      db.ref('patients').once('value', snapshot => {
+        const listDiv = document.getElementById('searchResultsList');
+        listDiv.innerHTML = "";
+        let count = 0;
+
+        snapshot.forEach(child => {
+          const p = child.val();
+          if (p.name.toLowerCase().includes(q) || p.phone.includes(q) || (p.docNum && p.docNum.includes(q))) {
+            count++;
+            listDiv.innerHTML += `
+              <div class="border rounded-xl p-4 bg-slate-50 flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+                <div>
+                  <h4 class="font-bold text-blue-900">${p.name} <span class="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full mr-2">${p.id}</span></h4>
+                  <p class="text-xs text-slate-500 mt-1">📱 ${p.phone} | 🆔 ${p.docType}: ${p.docNum || 'غير مدخل'} | 📍 ${p.region || 'غير مدخل'}</p>
+                  <p class="text-xs text-slate-600 mt-1">👁 العين: <b>${p.eye}</b> | 🔍 العدسة: <b>${p.lens || '-'}</b> | 🏥 عملية سابقة: <b>${p.prevOp}</b></p>
+                  <p class="text-xs font-bold text-emerald-700 mt-1">الحالة: ${p.status} ${p.statusDetail ? '('+p.statusDetail+')' : ''}</p>
+                </div>
+                <div class="flex gap-2">
+                  <button onclick="editPatientData('${p.id}')" class="bg-amber-600 hover:bg-amber-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">تعديل</button>
+                  <button onclick="deletePatientData('${p.id}')" class="bg-red-600 hover:bg-red-700 text-white px-3 py-1.5 rounded-lg text-xs font-bold">حذف</button>
+                </div>
+              </div>
+            `;
+          }
+        });
+
+        if (count === 0) listDiv.innerHTML = `<p class="text-slate-500 text-sm">لا توجد نتائج مطابقة لـ "${q}"</p>`;
+        document.getElementById('searchResultsSection').classList.remove('hidden');
+      });
+    }
+
+    function editPatientData(id) {
+      db.ref('patients/' + id).once('value', snapshot => {
+        if (!snapshot.exists()) return;
+        const p = snapshot.val();
+        currentSelectedPatient = p;
+
+        openForm('newPatient');
+        document.getElementById('formTitle').innerText = "تعديل بيانات المريض";
+        document.getElementById('pId').value = p.id;
+        document.getElementById('pName').value = p.name;
+        document.getElementById('pPhone').value = p.phone;
+        document.getElementById('pDocNum').value = p.docNum || "";
+        document.getElementById('pRegion').value = p.region || "";
+        document.getElementById('pEye').value = p.eye;
+        document.getElementById('pLens').value = p.lens || "";
+        document.getElementById('pDate').value = p.date || "";
+        document.getElementById('pPrevOp').value = p.prevOp || "لا";
+        document.getElementById('pNotes').value = p.notes || "";
+
+        document.getElementById('btnSave').classList.add('hidden');
+        document.getElementById('btnUpdate').classList.remove('hidden');
+        document.getElementById('btnDelete').classList.remove('hidden');
+      });
+    }
+
+    function updatePatient() {
+      if (!currentSelectedPatient) return;
+      const updated = {
+        ...currentSelectedPatient,
+        name: document.getElementById('pName').value.trim(),
+        phone: document.getElementById('pPhone').value.trim(),
+        docNum: document.getElementById('pDocNum').value.trim(),
+        region: document.getElementById('pRegion').value.trim(),
+        eye: document.getElementById('pEye').value,
+        lens: document.getElementById('pLens').value,
+        date: document.getElementById('pDate').value,
+        prevOp: document.getElementById('pPrevOp').value,
+        notes: document.getElementById('pNotes').value
+      };
+
+      db.ref('patients/' + updated.id).update(updated).then(() => {
+        alert("تم تعديل البيانات بنجاح!");
+        closeCurrentForm();
+        searchPatientGlobal();
+      });
+    }
+
+    function deletePatientData(id) {
+      if (confirm("هل أنت تأكد من رغبتك في حذف هذا المريض نهائياً؟")) {
+        db.ref('patients/' + id).remove().then(() => {
+          alert("تم الحذف بنجاح");
+          searchPatientGlobal();
+        });
+      }
+    }
+
+    // 6. عرض جدول العمليات المجدولة
+    function loadScheduledPatients() {
+      db.ref('patients').once('value', snapshot => {
+        const tbody = document.getElementById('scheduledTableBody');
+        tbody.innerHTML = "";
+
+        snapshot.forEach(child => {
+          const p = child.val();
+          tbody.innerHTML += `
+            <tr class="border-b hover:bg-slate-50">
+              <td class="p-3 font-bold">${p.id}</td>
+              <td class="p-3 font-semibold text-blue-900">${p.name}</td>
+              <td class="p-3">${p.phone}</td>
+              <td class="p-3">${p.eye}</td>
+              <td class="p-3">${p.lens || '-'}</td>
+              <td class="p-3">${p.date || '-'}</td>
+              <td class="p-3"><span class="bg-blue-100 text-blue-800 px-2 py-1 rounded text-xs font-bold">${p.status}</span></td>
+              <td class="p-3">
+                <button onclick="prepareStatusChange('${p.id}')" class="bg-amber-500 hover:bg-amber-600 text-white px-2 py-1 rounded text-xs font-bold">تحديث الحالة</button>
+              </td>
+            </tr>
+          `;
+        });
+      });
+    }
+
+    function prepareStatusChange(id) {
+      db.ref('patients/' + id).once('value', snapshot => {
+        if (!snapshot.exists()) return;
+        currentSelectedPatient = snapshot.val();
+        openForm('confirmStatus');
+        document.getElementById('statusSearchInput').value = currentSelectedPatient.name;
+        searchForStatusUpdate();
+      });
+    }
+
+    function searchForStatusUpdate() {
+      const q = document.getElementById('statusSearchInput').value.trim().toLowerCase();
+      if (!q) return;https://script.google.com/macros/s/AKfycbwvuwPr64rFICy48qB5N4cB3M8_HJ8lSCvb21BqL4OsuJwYYEw4-ll2FGll67POSKzWvg/exec
+
+      db.ref('patients').once('value', snapshot => {
+        let found = false;
+        snapshot.forEach(child => {
+          const p = child.val();
+          if (p.name.toLowerCase().includes(q) || (p.region && p.region.toLowerCase().includes(q))) {
+            found = true;
+            currentSelectedPatient = p;
+            document.getElementById('stPatientName').innerText = p.name;
+            document.getElementById('stPatientDetails').innerText = `رقم: ${p.id} | جوال: ${p.phone} | العين: ${p.eye} | تاريخ الطلب: ${p.date}`;
+            document.getElementById('stPatientStatus').innerText = p.status;
+            document.getElementById('statusUpdateCard').classList.remove('hidden');
+          }
+        });
+        if (!found) alert("لم يتم العثور على مريض بهذا الاسم أو العنوان");
+      });
+    }
+
+    function setOperationAction(type) {
+      selectedActionType = type;
+      document.getElementById('actionDetailBox').classList.remove('hidden');
+      document.getElementById('execDateBox').classList.add('hidden');
+      document.getElementById('reasonBox').classList.add('hidden');
+
+      if (type === 'execute') {
+        document.getElementById('execDateBox').classList.remove('hidden');
+      } else if (type === 'postpone') {
+        document.getElementById('reasonBox').classList.remove('hidden');
+        document.getElementById('reasonLabel').innerText = "سبب التأجيل وموعد المقترح الجديد:";
+      } else if (type === 'cancel') {
+        document.getElementById('reasonBox').classList.remove('hidden');
+        document.getElementById('reasonLabel').innerText = "سبب إلغاء العملية بالتفصيل:";
+      }
+    }
+
+    // 7. حفظ وتوثيق حالة العملية وإرسال الإشعار للتليجرام
+    function saveOperationStatus() {
+      if (!currentSelectedPatient || !selectedActionType) return;
+
+      let newStatus = "";
+      let detail = "";
+
+      if (selectedActionType === 'execute') {
+        newStatus = "تم تنفيذ العملية";
+        detail = document.getElementById('opExecDate').value;
+        if (!detail) return alert("اختر تاريخ ووقت التنفيذ!");
+      } else if (selectedActionType === 'postpone') {
+        newStatus = "مؤجلة";
+        detail = document.getElementById('opReason').value;
+        if (!detail) return alert("اكتب سبب التأجيل!");
+      } else if (selectedActionType === 'cancel') {
+        newStatus = "ملغاة";
+        detail = document.getElementById('opReason').value;
+        if (!detail) return alert("اكتب سبب الإلغاء!");
+      }
+
+      const updates = { status: newStatus, statusDetail: detail };
+
+      db.ref('patients/' + currentSelectedPatient.id).update(updates).then(() => {
+        // إرسال إشعار فوري للتليجرام
+        const msg = `🏥 <b>تحديث حالة عملية مريض</b>
+
+👤 <b>المريض:</b> ${currentSelectedPatient.name}
+📱 <b>الجوال:</b> ${currentSelectedPatient.phone}
+👁 <b>العين:</b> ${currentSelectedPatient.eye}
+📌 <b>الحالة الجديدة:</b> ${newStatus}
+📝 <b>التفاصيل / السبب:</b> ${detail}
+👨‍💼 <b>الموظف المنفذ:</b> ${currentUser.name}`;
+
+        fetch(SCRIPT_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action: "sendTelegram", message: msg })
+        });
+
+        alert("تم تحديث حالة العملية وإرسال الإشعار بنجاح!");
+        document.getElementById('statusUpdateCard').classList.add('hidden');
+        document.getElementById('actionDetailBox').classList.add('hidden');
+      });
+    }
+
+    function resetPatientForm() {
+      document.getElementById('patientForm').reset();
+      document.getElementById('btnSave').classList.remove('hidden');
+      document.getElementById('btnUpdate').classList.add('hidden');
+      document.getElementById('btnDelete').classList.add('hidden');
+      document.getElementById('formTitle').innerText = "إضافة مريض جديد";
+      currentSelectedPatient = null;
+    }
+
+    function loadAnnouncements() {
+      db.ref('announcements').on('value', snap => {
+        if (snap.exists()) {
+          const data = snap.val();
+          document.getElementById('announcementBox').classList.remove('hidden');
+          document.getElementById('announcementText').innerText = data.text;
+          document.getElementById('announcementDate').innerText = data.date || "";
+        }
+      });
+    }
+
+    function logout() {
+      location.reload();
+    }
+  </script>
+</body>
+</html>
